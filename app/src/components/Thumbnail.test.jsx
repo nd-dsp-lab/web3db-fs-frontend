@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, act } from "@testing-library/react";
 import { Thumbnail } from "./Thumbnail";
 import { makeApi } from "../lib/api";
 
@@ -84,4 +84,21 @@ test("nothing is requested before the download token arrives", () => {
 
   expect(global.fetch).not.toHaveBeenCalled();
   expect(screen.getByTestId("fallback")).toBeInTheDocument();
+});
+
+
+test.each([502, 503, 504])("temporary gateway HTTP %i is retried on a later mount", async (status) => {
+  const cid = `cid-upstream-${status}`;
+  let finishFetch;
+  global.fetch = vi.fn().mockReturnValue(new Promise((resolve) => { finishFetch = resolve; }));
+  renderThumb(cid);
+  // Flush the fetch rejection/state update, rather than wrapping RTL's render.
+  await act(async () => { finishFetch(errorResponse(status)); });
+  expect(screen.getByTestId("fallback")).toBeInTheDocument();
+  cleanup();
+
+  global.fetch = vi.fn().mockResolvedValue(imageResponse());
+  renderThumb(cid);
+  expect(await screen.findByRole("img")).toHaveAttribute("src", "blob:thumb");
+  expect(global.fetch).toHaveBeenCalledTimes(1);
 });

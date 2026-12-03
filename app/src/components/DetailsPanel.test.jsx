@@ -66,7 +66,7 @@ test("copying the CID writes to the clipboard and toasts", () => {
 test("a file shared to me credits the owner and skips the fetch", () => {
   setup({ file: { cid: "c1", filename: "a.pdf", is_owner: false, owner: OTHER, size: 1, folder_path: "/" } });
   expect(screen.getByText(new RegExp(`Shared with you by`, "i"))).toBeInTheDocument();
-  expect(global.fetch).not.toHaveBeenCalled();
+  expect(global.fetch.mock.calls.filter(([url]) => url.includes("/shared-users"))).toHaveLength(0);
 });
 
 test("a time-limited share shown to the recipient displays its expiry block", () => {
@@ -98,16 +98,16 @@ test("a folder shared to me credits the owner without fetching", () => {
   const folderStatsOf = () => ({ fileCount: 2, folderCount: 0, size: 1, earliest: null, latest: null, cids: [], owner: OTHER });
   setup({ file: { type: "folder", name: "Team", path: "/Team", shared: true }, folderStatsOf });
   expect(screen.getByText(new RegExp("Shared with you by", "i"))).toBeInTheDocument();
-  expect(global.fetch).not.toHaveBeenCalled();
+  expect(global.fetch.mock.calls.filter(([url]) => url.includes("/shared-users"))).toHaveLength(0);
 });
 
 test("shared-user lookups carry the auth token and no claimed address", async () => {
   // cids are public, so identity has to come from the token — a user_address
   // in the query string would let anyone read any owner's sharing graph.
   setup({ file: { cid: "c1", filename: "a.pdf", is_owner: true, size: 1, folder_path: "/" } });
-  await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+  await waitFor(() => expect(global.fetch.mock.calls.some(([url]) => url.includes("/shared-users?"))).toBe(true));
 
-  const [url, init] = global.fetch.mock.calls[0];
+  const [url, init] = global.fetch.mock.calls.find(([url]) => url.includes("/shared-users?"));
   expect(url).toContain("/shared-users?cid=c1");
   expect(url).not.toContain("user_address");
   expect(init.headers["x-auth-token"]).toBe("tok");

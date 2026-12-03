@@ -17,10 +17,9 @@ export function Thumbnail({ cid, filename, api, fallback, authToken }) {
     api.get(`/thumbnail/${cid}`, { "x-auth-token": authToken })
       .then((r) => {
         if (r.ok && r.headers.get("content-type")?.startsWith("image/")) return r.blob();
-        // 401/403 mean the token was stale or not yet valid, which a re-auth
-        // fixes; caching those would leave a whole grid of fallback icons for
-        // the rest of the session. Anything else: this cid has no thumbnail.
-        const permanent = r.status !== 401 && r.status !== 403;
+        // Only a definitive unsupported/missing thumbnail is permanent.
+        // Auth and upstream 5xx failures must be retried on a later mount.
+        const permanent = r.status === 404 || r.status === 415;
         return Promise.reject(Object.assign(new Error("no thumbnail"), { permanent }));
       })
       .then((blob) => {
